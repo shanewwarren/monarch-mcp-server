@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+__pycache__
+*.pyc
+tests
+*.md
+!README.md
+.env
+.env*
+!.env.example
+.mm/
+token.json
+credentials.json

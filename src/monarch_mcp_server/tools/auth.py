@@ -66,11 +66,12 @@ async def monarch_logout() -> str:
 async def check_auth_status() -> str:
     """Check if already authenticated with Monarch Money."""
     try:
-        token = secure_session.load_token()
-        if token:
-            status = "✅ Authentication token found in secure keyring storage\n"
+        session = secure_session.load_session()
+        if session and (session.get("token") or session.get("cookies")):
+            auth_mode = session.get("auth_mode", "token")
+            status = f"✅ Authenticated session found ({auth_mode} auth) in secure storage\n"
         else:
-            status = "❌ No authentication token found in keyring\n"
+            status = "❌ No authenticated session found\n"
 
         email = os.getenv("MONARCH_EMAIL")
         if email:
@@ -87,12 +88,12 @@ async def check_auth_status() -> str:
 
 @mcp.tool()
 async def debug_session_loading() -> str:
-    """Debug keyring session loading issues."""
+    """Debug session loading issues."""
     try:
-        token = secure_session.load_token()
-        if token:
-            return "✅ Token found in keyring."
-        return "❌ No token found in keyring. Run login_setup.py to authenticate."
+        session = secure_session.load_session()
+        if session and (session.get("token") or session.get("cookies")):
+            return f"✅ Session found ({session.get('auth_mode', 'token')} auth)."
+        return "❌ No session found. Run login_setup.py to authenticate."
     except Exception as e:
-        logger.exception("Keyring access failed")
-        return f"❌ Keyring access failed: {type(e).__name__}: {e}"
+        logger.exception("Session access failed")
+        return f"❌ Session access failed: {type(e).__name__}: {e}"
