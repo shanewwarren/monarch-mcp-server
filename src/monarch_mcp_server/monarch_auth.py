@@ -26,6 +26,7 @@ from typing import Any, Dict, Optional
 from uuid import uuid4
 
 from aiohttp import ClientSession
+from gql.transport.aiohttp import AIOHTTPTransport
 from monarchmoney import (
     CaptchaRequiredException,
     MonarchMoney,
@@ -54,6 +55,24 @@ _MFA_RE = re.compile(r"mfa|multi.?factor|two.?factor|2fa|totp", re.I)
 
 class EmailOtpRequiredException(Exception):
     """Raised when Monarch requires an email one-time code to continue login."""
+
+
+_original_aiohttp_transport_init = AIOHTTPTransport.__init__
+
+
+def _aiohttp_transport_init_with_trust_env(self, *args, **kwargs):
+    # aiohttp.ClientSession defaults to trust_env=False, so it ignores
+    # HTTP_PROXY/HTTPS_PROXY. That breaks outbound requests under an
+    # egress-proxy network isolation setup (e.g. ToolHive's default
+    # --isolate-network=true) unless trust_env is forced on here.
+    client_session_args = dict(kwargs.pop("client_session_args", None) or {})
+    client_session_args.setdefault("trust_env", True)
+    _original_aiohttp_transport_init(
+        self, *args, client_session_args=client_session_args, **kwargs
+    )
+
+
+AIOHTTPTransport.__init__ = _aiohttp_transport_init_with_trust_env
 
 
 def configure_monarchmoney() -> None:
@@ -171,7 +190,7 @@ async def login_with_current_auth(
         mfa_code=mfa_code,
     )
 
-    async with ClientSession(headers=client._headers) as session:
+    async with ClientSession(headers=client._headers, trust_env=True) as session:
         async with session.post(
             MonarchMoneyEndpoints.getLoginEndpoint(), json=payload
         ) as response:
